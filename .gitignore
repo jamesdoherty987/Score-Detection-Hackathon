@@ -1,13 +1,15 @@
 # Python
 .venv/
+.venv~/
 venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
 
-# YOLO / Ultralytics weights & run logs (keep labeled images)
+# YOLO / Ultralytics
 *.pt
+!models/football_yolov8n.pt
 runs/
 weights/
 training/runs/
@@ -20,8 +22,21 @@ training/runs/
 # Local notes
 EXPLAINER.md
 
-# Local exports / captures
+# Captured / runtime data
+dataset/**/detections/*.jpg
+dataset/**/detections/*.jpeg
+dataset/**/detections/*.png
 exports/**/*.mp4
 exports/**/*.csv
+exports/**/*.jpg
+exports/**/*.jpeg
+exports/**/*.png
+exports/stereo/events/**
+!exports/stereo/events/.gitkeep
+exports/stereo/pi_events/**
+!exports/stereo/pi_events/.gitkeep
+exports/stereo/saved/**
+!exports/stereo/saved/.gitkeep
+exports/stereo/plane.json
+exports/stereo/cam_orient.json
 !exports/**/.gitkeep
-!exports/stereo/plane.json
