@@ -1,0 +1,106 @@
+# Score Detection / Hawkeye — master tweak file
+# Edit here, or use Start → Config in the app (saves + applies without a full rewrite).
+# CLI flags still override these when passed explicitly at process start.
+#
+# Alignment clicks / overlay snaps live in:
+#   exports/stereo/plane.json
+# (saved when you Align — re-do only if the cameras move)
+#
+# Pi → laptop shared folder (Ethernet / CIFS):
+#   Pi:     python -m hawkeye.edge --out /mnt/share/pi_events
+#   Laptop: python hawkeye.py --from-pi
+# Must be the SAME folder the Pi mounts (Windows share → C:\HawkeyeShare\pi_events).
+
+[share]
+# Clip inbox + optional CIFS fallback (DETECT_ON / event_*).
+# LIVE + arm/disarm + clip upload prefer TCP Ethernet.
+pi_events_dir = "C:/HawkeyeShare/pi_events"
+preview_port = 8765
+# Fixed Pi IP (ICS). Empty = read preview_stream.json from the share.
+preview_host = "192.168.137.147"
+# Laptop listens for Pi motion-clip uploads (HKCL)
+clip_port = 8767
+
+# ── Physical rig ─────────────────────────────────────────────────────────────
+[rig]
+# gaa_goal = true  → baseline 6.5 m, behind 5 cm (senior GAA posts)
+# gaa_goal = false → use baseline_m below, behind 2 cm (small / test goals)
+# CLI: python hawkeye.py --gaa-goal
+gaa_goal = false
+baseline_m = 1.00              # lens-to-lens (always used for scale; Align never overwrites)
+behind_m = 0.02                # lens behind post face (stereo 3D only; Align does not move Z=0)
+h_angle_deg = 90.0             # aim across goal toward far post
+# V=55° + vertical FOV 70° → rays from ~20° to ~90° up:
+#   • far post across near optical axis (bar itself usually out of frame)
+#   • near post along the upper/edge ray (looking up that post)
+#   • crossbar not in view (FOV isn't 90°)
+v_angle_deg = 60.0
+ball_diameter_m = 0.22         # football; sliotar later ≈ 0.07
+cameras_sideways = true
+sideways_rotate_deg = 90       # 90 CW / 270 CCW / 0 off (default until UI saves)
+# Per-cam rotate/flip: use app buttons L⟳ / R⟳ — writes exports/stereo/cam_orient.json
+# (also C:\HawkeyeShare\cam_orient.json for the Pi LIVE stream)
+
+# ── Lens (B0332 + LN013 datasheet, sensor upright) ───────────────────────────
+[lens]
+datasheet_hfov_deg = 70.0
+datasheet_vfov_deg = 47.3
+datasheet_width = 1280
+datasheet_height = 800
+# UVC open size. 1280×800 = full ~70° HFOV. 640×480 is a center crop (~39°).
+# If dual-USB stalls on the Pi, temporarily set 640 / 480 and restart edge.
+capture_width = 1280
+capture_height = 800
+# Optional: once-per-rig checkerboard file (python -m hawkeye.lens_calib)
+# calib_path = "exports/stereo/lens_calib.json"
+
+# ── Live pipeline ────────────────────────────────────────────────────────────
+# LIVE WATCH may stay light. Recording / decide / replay are quality-first:
+# full-res frames, YOLO every frame on the laptop, no speed shortcuts.
+[pipeline]
+process_every = 1              # WATCH motion every frame (2 can miss fast balls)
+imgsz = 800                    # laptop decide / quality retrack (quality first)
+live_imgsz = 512               # live CHECK only — faster on Quadro; retrack still 800
+buffer_scale = 1.0             # never downscale recorded frames for speed
+pre_roll_s = 3.5               # seconds kept before REC arm (catches early ball motion)
+lost_s = 1.5                   # hang after last motion before ending REC (bridges brief gaps)
+confirm_s = 1.4                # motion without ball → back to WATCH
+yolo_conf = 0.08               # soft — fast/dark NOIR ball
+yolo_stride_check = 1          # CHECK: YOLO every frame (recording path)
+yolo_stride_rec = 1            # REC: YOLO every frame; clip also quality-retracked
+min_track_frames = 6           # discard shorter clips
+max_buffer_s = 12.0            # hard cap on REC length
+show_plane = true              # G toggles live; set false to start plane-off
+crop_yolo = true               # motion-crop YOLO on recording path
+
+# ── Motion gate (stricter = fewer false clips from camera nudges) ────────────
+[motion]
+warmup_frames = 12
+min_blob_area = 160.0           # ignore tiny speckles (at motion_scale)
+max_blob_area = 14000.0
+diff_threshold = 40             # higher = less sensitive to IR flicker / brightness pop
+motion_scale = 0.5              # run detector at this image scale
+cooldown_s = 0.6                # short pause after a clip so a continued flight can re-arm
+max_mask_frac = 0.040           # if >4% of frame moves → treat as camera shake
+hit_frames = 1                  # arm REC ASAP once motion is solid (preroll holds history)
+
+# ── Stereo decide / triangulation ────────────────────────────────────────────
+[decide]
+plane_cross_m = 0.05           # |Z| below this ≈ on the goal plane
+reproj_max_px = 40.0           # reject bad 3D fixes
+call_latch_s = 1.2             # hold GOAL/WIDE briefly after crossing
+post_margin_m = 0.02           # extra width beyond posts still "between"
+
+# ── Result screen dwell (seconds) then auto-Watch ────────────────────────────
+[result]
+hold_goal_s = 2.2
+hold_wide_s = 2.2
+hold_post_s = 2.2              # ball crossed while overlapping a post
+hold_no_cross_s = 1.6
+hold_no_3d_s = 1.4
+hold_short_s = 1.2
+
+# ── Window ───────────────────────────────────────────────────────────────────
+[ui]
+window_width = 1520
+window_height = 920
