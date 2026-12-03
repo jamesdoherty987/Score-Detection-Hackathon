@@ -1,75 +1,94 @@
-# Score Detection
+# Score Detection (Hackathon)
 
-Gaelic football score detection with two cameras and a small YOLOv8n ball model.
+Stereo goal-line score detection — same stack as Hawkeye: **Pi cameras → laptop YOLO / Call** (GOAL / WIDE / POST / NO GOAL).
 
-YOLO only runs when something moves, at a small image size, and rarely when the ball is deep in the field. Near the posts it stays frequent so GOAL / WIDE calls still work.
+## Setup (laptop)
 
-## Setup
-
-Python 3.11 (PC):
+Python **3.11**:
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate
+cd Score-Detection-Hackathon
+python3.11 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-Raspberry Pi (desktop OS + screen):
+Weights are at `models/football_yolov8n.pt` (or train with `training/train_football.py`).
+
+## Ways to run
+
+### 1) Local live (cams on this machine)
 
 ```bash
-sudo apt install -y python3-venv python3-pip libgl1 libglib2.0-0
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -U pip
-pip install ultralytics opencv-python "numpy<2"
+python hawkeye.py              # or: python score.py
+python hawkeye.py --list
+python hawkeye.py --left 0 --right 2
 ```
 
-Put weights at `models/football_yolov8n.pt` (or train below).
-
-## Run
-
-The live app is `capture/score_live.py`. Other `capture/*.py` files are helpers it imports (geometry, plane overlay, AE, motion).
+### 2) Offline demo clips
 
 ```bash
-python capture/score_live.py --list
-python capture/score_live.py --left /dev/video4 --right /dev/video1
+python tools/run_demo.py --list     # demo_goal, demo_goal_2, demo_no_cross
+python tools/run_demo.py            # first GOAL
+python tools/run_demo.py goal_2       # second GOAL
+python tools/run_demo.py no_goal      # NO GOAL (alias: no_cross)
+python tools/run_demo_goal.py         # back-compat → demo_goal
 ```
 
-`--list` prints only the working camera nodes (usually two `/dev/videoN` lines). Defaults are `/dev/video4` (left) and `/dev/video1` (right); use whatever `--list` shows if those differ.
+Start screen → **Demo clip** (picker when several exist).  
+See `samples/README.md`.
 
-Upside-down mount is on by default (`FLIP_UD` in `stereo_config`). Press **F** to toggle, or pass `--no-flip` if the cams are right-side up. **O** cycles sideways rotate (0/90/270).
+### 3) Pi → laptop (usual demo)
 
-Each camera runs its own auto-exposure (useful when one faces more sky/sun). Press **E** to lock/unlock, **D** to show L/R AE status, or `--no-ae` to turn it off.
-
-For stable selection (USB port), use `by-path` links from `--list`:
+**Pi** (Ethernet / share):
 
 ```bash
-python capture/score_live.py --left /dev/v4l/by-path/...-video-index0 --right /dev/v4l/by-path/...-video-index0
+python -m hawkeye.edge
+# or
+python tools/pi_edge.py
 ```
 
-Pi / hand-held slow demo:
+**Laptop**:
 
 ```bash
-python capture/score_live.py --left /dev/video4 --right /dev/video1 --slow-demo
+python hawkeye.py --from-pi
+# or
+python score.py --from-pi
 ```
 
-1. Align — click bottom then top of the far post on each camera, Enter  
-2. Play — calls GOAL / WIDE / IN FIELD  
-3. I — instant replay  
+Config: `hawkeye.toml` (share path, baseline, YOLO, etc.).  
+Align once → **D** arms detect on the Pi → motion clip → Call on the laptop.
 
-## Dataset & train
+**Rotate:** **L ⟳** / **R ⟳** saves `exports/stereo/cam_orient.json` (and the Windows share) so Pi LIVE follows in ~1s. Re-Align after big orient changes.
 
-```
-dataset/football/yolo/
-  train/images   train/labels   ← labeled training set
-  test/images    test/labels    ← optional hold-out set
-dataset/football/raw/           ← drop new stills here before labeling
-```
+Sync helpers: `scripts/sync_to_pi.ps1`, `scripts/pi_session.sh`, `scripts/apply_on_pi.sh`.  
+Pi folder defaults to `~/Hawkeye` (same package layout). Override with `-PiDir` / `DST=` if you keep this repo under another name on the Pi.
 
-Add more data: put new images in `raw/`, label them (YOLO txt format), then copy each image + label into `train/images` and `train/labels`.
+**First Align:** `exports/stereo/plane.json` is created when you lock posts — do not reuse an old one from a different mount.
+
+## Flow
+
+1. **Align** — far then near posts on both cams (behind the goal, facing field)  
+2. **Play** — WATCH → CHECK → REC → decide  
+3. **Call** — GOAL / WIDE / POST / NO GOAL + replay  
+
+Cams must sit **behind** the goal. Field-side mounts break Call Z.
+
+## Layout
+
+| Path | Role |
+|------|------|
+| `hawkeye/` | App package (live, from-Pi, edge, decide, UI) |
+| `hawkeye.py` / `score.py` | Laptop entry points |
+| `hawkeye.toml` | Rig / pipeline / share config |
+| `tools/pi_edge.py` | Pi edge wrapper |
+| `samples/demo_goal/` | Bundled stereo demo |
+| `models/` | YOLO weights |
+| `capture/` | **Legacy** older all-on-Pi demo (prefer `hawkeye/`) |
+| `dataset/` / `training/` | Data + train script |
+
+## Validation
 
 ```bash
-python training/train_football.py
+python tools/validate_shots.py
 ```
-
-Best weights are copied to `models/football_yolov8n.pt`.
