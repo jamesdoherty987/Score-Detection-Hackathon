@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "created": "2026-12-06T20:02:47",
+  "left_index": 0,
+  "right_index": 2,
+  "rotate_deg": 270,
+  "rotate_left_deg": 270,
+  "rotate_right_deg": 90,
+  "flip_left": false,
+  "flip_right": true,
+  "fps": 16.88,
+  "n_frames": 95,
+  "duration_s": 2.27,
+  "source": "edge_capture",
+  "max_pair_skew_ms": 40.0,
+  "mean_skew_ms": 4.1,
+  "max_skew_ms": 11.89,
+  "n_synced_pairs": 35,
+  "n_skew_dropped": 0,
+  "received_via": "HKCL",
+  "from": "192.168.137.147:49156"
+}
