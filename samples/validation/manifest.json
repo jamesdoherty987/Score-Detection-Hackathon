@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "note": "Add behind-goal GOAL / WIDE / NO_CROSS pairs here. demo_goal is a placeholder until re-recorded.",
+  "shots": [
+    {
+      "id": "demo_goal",
+      "left": "../demo_goal/left.mp4",
+      "right": "../demo_goal/right.mp4",
+      "meta": "../demo_goal/meta.json",
+      "expected_call": "GOAL",
+      "geometry_trusted": false,
+      "notes": "Replace with behind-goal capture before trusting Z"
+    }
+  ]
+}
